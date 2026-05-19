@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>管理后台 - 蜜雪冰城</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: sans-serif; display: flex; min-height: 100vh; }
+        .sidebar { width: 180px; background: #333; color: white; flex-shrink: 0; }
+        .sidebar-header { padding: 15px; text-align: center; border-bottom: 1px solid #555; }
+        .sidebar-header h3 { font-size: 15px; }
+        .nav { list-style: none; padding: 10px 0; }
+        .nav li a { display: block; padding: 10px 16px; color: #ccc; text-decoration: none; font-size: 13px; border-bottom: 1px solid #444; }
+        .nav li a:hover, .nav li a.active { background: #555; color: white; }
+        .main { flex: 1; display: flex; flex-direction: column; }
+        .header { background: #eee; padding: 12px 20px; border-bottom: 2px solid #aaa; display: flex; justify-content: space-between; align-items: center; }
+        .header h2 { font-size: 16px; }
+        .header .user-info { font-size: 12px; }
+        .content { padding: 20px; flex: 1; background: #f8f8f8; }
+        .stats-grid { display: table; width: 100%; margin-bottom: 20px; }
+        .stat-card { display: table-cell; padding: 15px; background: white; border: 1px solid #ccc; text-align: center; }
+        .stat-card h4 { font-size: 12px; color: #666; margin-bottom: 5px; }
+        .stat-card .num { font-size: 24px; font-weight: bold; }
+        .menu-grid { display: table; width: 100%; margin-top: 10px; }
+        .menu-card { display: table-cell; padding: 18px; background: white; border: 1px solid #ccc; text-decoration: none; color: #333; text-align: center; }
+        .menu-card h4 { font-size: 14px; margin-bottom: 4px; }
+        .menu-card p { font-size: 11px; color: #888; }
+    </style>
+</head>
+<body>
+<div class="sidebar">
+    <div class="sidebar-header">
+        <h3>蜜雪冰城</h3>
+        <p style="font-size:11px;color:#999;">管理后台</p>
+    </div>
+    <ul class="nav">
+        <li><a href="/admin/dashboard" class="active">控制台</a></li>
+        <li><a href="/admin/products">商品管理</a></li>
+        <li><a href="/admin/pickup-orders">到店自取订单</a></li>
+        <li><a href="/admin/delivery-orders">外卖订单</a></li>
+        <li th:if="${roleId == 1}"><a href="/admin/users">用户管理</a></li>
+        <li style="margin-top:auto;border-top:2px solid #555;"><a href="/admin/logout">退出登录</a></li>
+    </ul>
+</div>
+<div class="main">
+    <div class="header">
+        <h2>控制台</h2>
+        <div class="user-info">
+            欢迎, <b th:text="${username}">admin</b>
+            (<span th:text="${roleId == 1 ? '超级管理员' : '普通管理员'}">管理员</span>)
+        </div>
+    </div>
+    <div class="content">
+        <div class="stats-grid">
+            <div class="stat-card">
+                <h4>在售商品</h4>
+                <div class="num" id="productCount">-</div>
+            </div>
+            <div class="stat-card">
+                <h4>待处理到店订单</h4>
+                <div class="num" id="pendingPickupCount">-</div>
+            </div>
+            <div class="stat-card">
+                <h4>待处理外卖订单</h4>
+                <div class="num" id="pendingDeliveryCount">-</div>
+            </div>
+            <div class="stat-card">
+                <h4>总订单数</h4>
+                <div class="num" id="totalOrderCount">-</div>
+            </div>
+        </div>
+
+        <h3 style="margin-bottom:12px;font-size:14px;">快捷入口</h3>
+        <div class="menu-grid">
+            <a href="/admin/products" class="menu-card">
+                <h4>商品管理</h4>
+                <p>管理商品信息和规格</p>
+            </a>
+            <a href="/admin/pickup-orders" class="menu-card">
+                <h4>到店自取订单</h4>
+                <p>查看和管理到店自取订单</p>
+            </a>
+            <a href="/admin/delivery-orders" class="menu-card">
+                <h4>外卖订单</h4>
+                <p>查看和管理外卖订单</p>
+            </a>
+            <a href="/admin/users" class="menu-card" th:if="${roleId == 1}">
+                <h4>用户管理</h4>
+                <p>管理注册用户信息</p>
+            </a>
+        </div>
+    </div>
+</div>
+
+<script>
+    var token = sessionStorage.getItem('adminToken');
+    var roleId = sessionStorage.getItem('adminRoleId');
+
+    function apiCall(url, callback) {
+        fetch(url, {
+            headers: { 'Authorization': 'Bearer ' + token }
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(d) { if (d.code === 200) callback(d.data); })
+        .catch(function(e) { console.error(e); });
+    }
+
+    apiCall('/product/count', function(data) {
+        document.getElementById('productCount').textContent = data.activeCount || 0;
+    });
+
+    apiCall('/order/pickup/list?page=1&pageSize=1&status=0', function(data) {
+        document.getElementById('pendingPickupCount').textContent = data.total || 0;
+    });
+
+    apiCall('/order/delivery/list?page=1&pageSize=1&status=0', function(data) {
+        document.getElementById('pendingDeliveryCount').textContent = data.total || 0;
+    });
+
+    apiCall('/order/statistics/count', function(data) {
+        document.getElementById('totalOrderCount').textContent = data.totalCount || 0;
+    });
+</script>
+</body>
+</html>

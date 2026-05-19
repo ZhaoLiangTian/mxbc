@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>商品管理 - 蜜雪冰城</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: sans-serif; display: flex; min-height: 100vh; }
+        .sidebar { width: 180px; background: #333; color: white; flex-shrink: 0; }
+        .sidebar-header { padding: 15px; text-align: center; border-bottom: 1px solid #555; }
+        .sidebar-header h3 { font-size: 15px; }
+        .nav { list-style: none; padding: 10px 0; }
+        .nav li a { display: block; padding: 10px 16px; color: #ccc; text-decoration: none; font-size: 13px; border-bottom: 1px solid #444; }
+        .nav li a:hover, .nav li a.active { background: #555; color: white; }
+        .main { flex: 1; display: flex; flex-direction: column; }
+        .header { background: #eee; padding: 12px 20px; border-bottom: 2px solid #aaa; display: flex; justify-content: space-between; align-items: center; }
+        .header h2 { font-size: 16px; }
+        .header .user-info { font-size: 12px; }
+        .content { padding: 20px; flex: 1; background: #f8f8f8; }
+        .toolbar { margin-bottom: 15px; }
+        .toolbar input, .toolbar select { padding: 5px 8px; border: 1px solid #aaa; font-size: 12px; margin-right: 6px; }
+        .toolbar button { padding: 5px 12px; background: #555; color: white; border: 1px solid #333; cursor: pointer; font-size: 12px; margin-right: 4px; }
+        .toolbar button.green { background: #4a4; border-color: #383; }
+        table { width: 100%; background: white; border-collapse: collapse; border: 1px solid #aaa; }
+        th, td { padding: 8px 12px; text-align: left; border: 1px solid #ccc; font-size: 12px; }
+        th { background: #ddd; font-weight: bold; }
+        .btn-sm { padding: 3px 8px; border: 1px solid #888; cursor: pointer; font-size: 11px; margin-right: 3px; background: #eee; }
+        .btn-sm.edit { background: #ddf; }
+        .btn-sm.spec { background: #e8d5f0; }
+        .btn-sm.delete { background: #fdd; }
+        .btn-sm.status { background: #ffd; }
+        .pagination { margin-top: 12px; }
+        .pagination button { padding: 4px 10px; border: 1px solid #aaa; background: white; cursor: pointer; margin-right: 3px; font-size: 12px; }
+        .pagination button.active { background: #555; color: white; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.4); justify-content: center; align-items: center; z-index: 100; }
+        .modal.show { display: flex; }
+        .modal-content { background: white; border: 1px solid #888; padding: 24px; min-width: 380px; }
+        .modal-content h3 { margin-bottom: 15px; font-size: 15px; }
+        .modal-content .form-group { margin-bottom: 12px; }
+        .modal-content .form-group label { display: block; margin-bottom: 4px; font-size: 12px; }
+        .modal-content .form-group input, .modal-content .form-group select { width: 100%; padding: 6px; border: 1px solid #aaa; font-size: 12px; box-sizing: border-box; }
+        .modal-footer { text-align: right; margin-top: 15px; }
+        .modal-footer button { padding: 6px 16px; border: 1px solid #888; cursor: pointer; font-size: 12px; margin-left: 6px; }
+        .modal-footer button.btn-ok { background: #555; color: white; }
+        .modal-footer button.btn-cancel { background: #eee; }
+        .badge { font-size: 11px; }
+        .badge.active { color: green; }
+        .badge.inactive { color: red; }
+    </style>
+</head>
+<body>
+<div class="sidebar">
+    <div class="sidebar-header">
+        <h3>蜜雪冰城</h3>
+        <p style="font-size:11px;color:#999;">管理后台</p>
+    </div>
+    <ul class="nav">
+        <li><a href="/admin/dashboard">控制台</a></li>
+        <li><a href="/admin/products" class="active">商品管理</a></li>
+        <li><a href="/admin/pickup-orders">到店自取订单</a></li>
+        <li><a href="/admin/delivery-orders">外卖订单</a></li>
+        <li th:if="${roleId == 1}"><a href="/admin/users">用户管理</a></li>
+        <li style="margin-top:auto;border-top:2px solid #555;"><a href="/admin/logout">退出登录</a></li>
+    </ul>
+</div>
+<div class="main">
+    <div class="header">
+        <h2>商品管理</h2>
+        <div class="user-info">
+            <b th:text="${username}">admin</b>
+            (<span th:text="${roleId == 1 ? '超级管理员' : '普通管理员'}">管理员</span>)
+            <span th:if="${roleId == 1}"> | 可编辑全部商品信息</span>
+            <span th:if="${roleId != 1}"> | 仅可管理商品规格</span>
+        </div>
+    </div>
+    <div class="content">
+        <div class="toolbar">
+            <input type="text" id="searchKeyword" placeholder="搜索商品名称..." style="width:180px;">
+            <select id="statusFilter">
+                <option value="">全部状态</option>
+                <option value="1">启用</option>
+                <option value="0">禁用</option>
+            </select>
+            <input type="number" id="storeFilter" th:if="${roleId == 1}" placeholder="店铺ID..." style="width:100px;" min="1">
+            <button th:if="${roleId == 1}" class="green" onclick="showAddModal()">新增商品</button>
+            <button onclick="search()">搜索</button>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>商品图片</th>
+                    <th>商品名称</th>
+                    <th>价格</th>
+                    <th th:if="${roleId == 1}">所属店铺</th>
+                    <th>状态</th>
+                    <th>创建时间</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody id="productTableBody">
+                <tr><td colspan="10" style="text-align:center;padding:30px;">加载中...</td></tr>
+            </tbody>
+        </table>
+        <div class="pagination" id="pagination"></div>
+    </div>
+</div>
+
+<div class="modal" id="productModal">
+    <div class="modal-content">
+        <h3 id="modalTitle">新增商品</h3>
+        <div class="form-group">
+            <label>商品名称</label>
+            <input type="text" id="editName">
+        </div>
+        <div class="form-group">
+            <label>价格</label>
+            <input type="number" id="editPrice" step="0.01">
+        </div>
+        <div class="form-group">
+            <label>所属店铺ID</label>
+            <input type="number" id="editStoreId">
+        </div>
+        <div class="form-group">
+            <label>状态</label>
+            <select id="editStatus">
+                <option value="1">启用</option>
+                <option value="0">禁用</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>商品图片链接</label>
+            <input type="text" id="editImageUrl" placeholder="https://...">
+        </div>
+        <div class="modal-footer">
+            <button class="btn-cancel" onclick="closeModal()">取消</button>
+            <button class="btn-ok" onclick="saveProduct()">保存</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    var token = sessionStorage.getItem('adminToken');
+    var roleId = parseInt(sessionStorage.getItem('adminRoleId'));
+    var currentPage = 1;
+    var editingId = null;
+
+    function search() {
+        currentPage = 1;
+        loadProducts();
+    }
+
+    function loadProducts() {
+        var keyword = document.getElementById('searchKeyword').value;
+        var status = document.getElementById('statusFilter').value;
+        var storeEl = document.getElementById('storeFilter');
+        var storeId = storeEl ? storeEl.value : '';
+        var url = '/product/list?page=' + currentPage + '&pageSize=10';
+        if (keyword) url += '&keyword=' + encodeURIComponent(keyword);
+        if (status) url += '&status=' + status;
+        if (storeId) url += '&storeId=' + storeId;
+
+        fetch(url, { headers: { 'Authorization': 'Bearer ' + token } })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+            if (d.code === 200) renderTable(d.data);
+        });
+    }
+
+    function renderTable(data) {
+        var tbody = document.getElementById('productTableBody');
+        var records = data.records || [];
+        var colSpan = roleId === 1 ? 8 : 7;
+        if (records.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="' + colSpan + '" style="text-align:center;padding:30px;">暂无商品</td></tr>';
+            document.getElementById('pagination').innerHTML = '';
+            return;
+        }
+        var html = '';
+        for (var i = 0; i < records.length; i++) {
+            var p = records[i];
+            var statusHtml = p.status === 1 ? '<span class="badge active">启用</span>' : '<span class="badge inactive">禁用</span>';
+            var imgHtml = p.imageUrl ? '<a href="' + p.imageUrl + '" target="_blank"><img src="' + p.imageUrl + '" style="width:50px;height:50px;object-fit:cover;border:1px solid #ccc;" alt="商品图片"></a>' : '<span style="color:#999;">无</span>';
+            html += '<tr>' +
+                '<td>' + p.id + '</td>' +
+                '<td>' + imgHtml + '</td>' +
+                '<td>' + p.name + '</td>' +
+                '<td>¥' + p.price + '</td>' +
+                (roleId === 1 ? '<td>店铺#' + p.storeId + '</td>' : '') +
+                '<td>' + statusHtml + '</td>' +
+                '<td>' + (p.createTime || '') + '</td>' +
+                '<td>' +
+                (roleId === 1 ? '<button class="btn-sm edit" onclick="editProduct(' + p.id + ')">编辑</button>' : '') +
+                '<button class="btn-sm spec" onclick="manageSpecs(' + p.id + ')">规格</button>' +
+                (roleId === 1 ? '<button class="btn-sm status" onclick="toggleStatus(' + p.id + ',' + p.status + ')">' + (p.status === 1 ? '禁用' : '启用') + '</button>' : '') +
+                (roleId === 1 ? '<button class="btn-sm delete" onclick="deleteProduct(' + p.id + ')">删除</button>' : '') +
+                '</td></tr>';
+        }
+        tbody.innerHTML = html;
+        renderPagination(data);
+    }
+
+    function renderPagination(data) {
+        var total = data.total || 0;
+        var current = data.current || 1;
+        var pages = data.pages || Math.ceil(total / (data.size || 10));
+        var html = '';
+        html += '<button ' + (current <= 1 ? 'disabled' : '') + ' onclick="goPage(' + (current - 1) + ')">上一页</button>';
+        for (var i = Math.max(1, current - 2); i <= Math.min(pages, current + 2); i++) {
+            html += '<button class="' + (i === current ? 'active' : '') + '" onclick="goPage(' + i + ')">' + i + '</button>';
+        }
+        html += '<button ' + (current >= pages ? 'disabled' : '') + ' onclick="goPage(' + (current + 1) + ')">下一页</button>';
+        document.getElementById('pagination').innerHTML = html;
+    }
+
+    function goPage(page) {
+        currentPage = page;
+        loadProducts();
+    }
+
+    function showAddModal() {
+        editingId = null;
+        document.getElementById('modalTitle').textContent = '新增商品';
+        document.getElementById('editName').value = '';
+        document.getElementById('editPrice').value = '';
+        document.getElementById('editStoreId').value = '';
+        document.getElementById('editStatus').value = '1';
+        document.getElementById('editImageUrl').value = '';
+        document.getElementById('productModal').classList.add('show');
+    }
+
+    function editProduct(id) {
+        editingId = id;
+        document.getElementById('modalTitle').textContent = '编辑商品';
+        fetch('/product/' + id, { headers: { 'Authorization': 'Bearer ' + token } })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+            if (d.code === 200) {
+                var p = d.data;
+                document.getElementById('editName').value = p.name || '';
+                document.getElementById('editPrice').value = p.price || '';
+                document.getElementById('editStoreId').value = p.storeId || '';
+                document.getElementById('editStatus').value = p.status || 1;
+                document.getElementById('editImageUrl').value = p.imageUrl || '';
+                document.getElementById('productModal').classList.add('show');
+            }
+        });
+    }
+
+    function closeModal() {
+        document.getElementById('productModal').classList.remove('show');
+    }
+
+    function saveProduct() {
+        var data = {
+            name: document.getElementById('editName').value,
+            price: parseFloat(document.getElementById('editPrice').value) || 0,
+            storeId: parseInt(document.getElementById('editStoreId').value) || 0,
+            status: parseInt(document.getElementById('editStatus').value) || 1,
+            imageUrl: document.getElementById('editImageUrl').value || null
+        };
+        var url = editingId ? '/product/update/' + editingId : '/product/add';
+        var method = editingId ? 'PUT' : 'POST';
+
+        fetch(url, {
+            method: method,
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+            body: JSON.stringify(data)
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+            if (d.code === 200) {
+                closeModal();
+                loadProducts();
+            } else {
+                alert(d.message || '操作失败');
+            }
+        });
+    }
+
+    function deleteProduct(id) {
+        if (!confirm('确认删除该商品？')) return;
+        fetch('/product/' + id, {
+            method: 'DELETE',
+            headers: { 'Authorization': 'Bearer ' + token }
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+            if (d.code === 200) loadProducts();
+            else alert(d.message || '删除失败');
+        });
+    }
+
+    function toggleStatus(id, currentStatus) {
+        var newStatus = currentStatus === 1 ? 0 : 1;
+        fetch('/product/status/' + id, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+            body: JSON.stringify({ status: newStatus })
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+            if (d.code === 200) loadProducts();
+        });
+    }
+
+    function manageSpecs(productId) {
+        window.location.href = '/admin/specifications?productId=' + productId;
+    }
+
+    loadProducts();
+</script>
+</body>
+</html>

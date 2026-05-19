@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>规格管理 - 蜜雪冰城</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: sans-serif; display: flex; min-height: 100vh; }
+        .sidebar { width: 180px; background: #333; color: white; flex-shrink: 0; }
+        .sidebar-header { padding: 15px; text-align: center; border-bottom: 1px solid #555; }
+        .sidebar-header h3 { font-size: 15px; }
+        .nav { list-style: none; padding: 10px 0; }
+        .nav li a { display: block; padding: 10px 16px; color: #ccc; text-decoration: none; font-size: 13px; border-bottom: 1px solid #444; }
+        .nav li a:hover, .nav li a.active { background: #555; color: white; }
+        .main { flex: 1; display: flex; flex-direction: column; }
+        .header { background: #eee; padding: 12px 20px; border-bottom: 2px solid #aaa; display: flex; justify-content: space-between; align-items: center; }
+        .header h2 { font-size: 16px; }
+        .header .user-info { font-size: 12px; }
+        .content { padding: 20px; flex: 1; background: #f8f8f8; }
+        .toolbar { margin-bottom: 15px; }
+        .toolbar button { padding: 5px 12px; background: #555; color: white; border: 1px solid #333; cursor: pointer; font-size: 12px; margin-right: 4px; }
+        .toolbar a { padding: 5px 12px; background: #888; color: white; border: 1px solid #666; text-decoration: none; font-size: 12px; margin-right: 4px; }
+        table { width: 100%; background: white; border-collapse: collapse; border: 1px solid #aaa; margin-bottom: 20px; }
+        th, td { padding: 8px 12px; text-align: left; border: 1px solid #ccc; font-size: 12px; }
+        th { background: #ddd; font-weight: bold; }
+        .btn-sm { padding: 3px 8px; border: 1px solid #888; cursor: pointer; font-size: 11px; margin-right: 3px; background: #eee; }
+        .btn-sm.edit { background: #ddf; }
+        .btn-sm.delete { background: #fdd; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.4); justify-content: center; align-items: center; z-index: 100; }
+        .modal.show { display: flex; }
+        .modal-content { background: white; border: 1px solid #888; padding: 24px; min-width: 400px; }
+        .modal-content h3 { margin-bottom: 15px; font-size: 15px; }
+        .modal-content .form-group { margin-bottom: 12px; }
+        .modal-content .form-group label { display: block; margin-bottom: 4px; font-size: 12px; }
+        .modal-content .form-group input, .modal-content .form-group select { width: 100%; padding: 6px; border: 1px solid #aaa; font-size: 12px; box-sizing: border-box; }
+        .modal-footer { text-align: right; margin-top: 15px; }
+        .modal-footer button { padding: 6px 16px; border: 1px solid #888; cursor: pointer; font-size: 12px; margin-left: 6px; }
+        .modal-footer button.btn-ok { background: #555; color: white; }
+        .modal-footer button.btn-cancel { background: #eee; }
+        .product-info { background: white; padding: 12px; border: 1px solid #aaa; margin-bottom: 15px; font-size: 13px; }
+        .section-header { display: flex; justify-content: space-between; align-items: center; margin: 15px 0 8px 0; padding: 6px 10px; background: #ddd; border: 1px solid #aaa; }
+        .section-title { font-size: 14px; font-weight: bold; }
+        .section-btn { padding: 3px 10px; background: #4a4; color: white; border: 1px solid #383; cursor: pointer; font-size: 11px; }
+    </style>
+</head>
+<body>
+<div class="sidebar">
+    <div class="sidebar-header">
+        <h3>蜜雪冰城</h3>
+        <p style="font-size:11px;color:#999;">管理后台</p>
+    </div>
+    <ul class="nav">
+        <li><a href="/admin/dashboard">控制台</a></li>
+        <li><a href="/admin/products">商品管理</a></li>
+        <li><a href="/admin/pickup-orders">到店自取订单</a></li>
+        <li><a href="/admin/delivery-orders">外卖订单</a></li>
+        <li th:if="${roleId == 1}"><a href="/admin/users">用户管理</a></li>
+        <li style="margin-top:auto;border-top:2px solid #555;"><a href="/admin/logout">退出登录</a></li>
+    </ul>
+</div>
+<div class="main">
+    <div class="header">
+        <h2>规格管理</h2>
+        <div class="user-info">
+            <b th:text="${username}">admin</b>
+            (<span th:text="${roleId == 1 ? '超级管理员' : '普通管理员'}">管理员</span>)
+        </div>
+    </div>
+    <div class="content">
+        <div class="product-info" id="productInfo">
+            加载商品信息...
+        </div>
+        <div class="toolbar">
+            <a href="/admin/products">返回商品列表</a>
+        </div>
+
+        <div class="section-header">
+            <span class="section-title">杯型</span>
+            <button class="section-btn" onclick="showAddModal('cup')">新增杯型</button>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>规格名称</th>
+                    <th>价格</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody id="tbodyCup">
+                <tr><td colspan="4" style="text-align:center;padding:20px;">加载中...</td></tr>
+            </tbody>
+        </table>
+
+        <div class="section-header">
+            <span class="section-title">温度</span>
+            <button class="section-btn" onclick="showAddModal('temp')">新增温度</button>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>规格名称</th>
+                    <th>价格</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody id="tbodyTemp">
+                <tr><td colspan="4" style="text-align:center;padding:20px;">加载中...</td></tr>
+            </tbody>
+        </table>
+
+        <div class="section-header">
+            <span class="section-title">甜度</span>
+            <button class="section-btn" onclick="showAddModal('sugar')">新增甜度</button>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>规格名称</th>
+                    <th>价格</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody id="tbodySugar">
+                <tr><td colspan="4" style="text-align:center;padding:20px;">加载中...</td></tr>
+            </tbody>
+        </table>
+
+        <div class="section-header">
+            <span class="section-title">小料</span>
+            <button class="section-btn" onclick="showAddModal('topping')">新增小料</button>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>规格名称</th>
+                    <th>价格</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody id="tbodyTopping">
+                <tr><td colspan="4" style="text-align:center;padding:20px;">加载中...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal" id="specModal">
+    <div class="modal-content">
+        <h3 id="modalTitle">新增规格</h3>
+        <div class="form-group">
+            <label>规格类型</label>
+            <select id="editType">
+                <option value="cup">杯型</option>
+                <option value="temp">温度</option>
+                <option value="sugar">甜度</option>
+                <option value="topping">小料</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>规格名称</label>
+            <input type="text" id="editName" placeholder="输入规格名称">
+        </div>
+        <div class="form-group">
+            <label>价格（附加价格，为0表示不额外加价）</label>
+            <input type="number" id="editPrice" step="0.01" value="0.00">
+        </div>
+        <div class="modal-footer">
+            <button class="btn-cancel" onclick="closeModal()">取消</button>
+            <button class="btn-ok" onclick="saveSpec()">保存</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    var token = sessionStorage.getItem('adminToken');
+    var productId = new URLSearchParams(window.location.search).get('productId');
+    var editingId = null;
+    var allSpecs = [];
+
+    var typeNames = { cup: '杯型', temp: '温度', sugar: '甜度', topping: '小料' };
+    var tableIds = { cup: 'tbodyCup', temp: 'tbodyTemp', sugar: 'tbodySugar', topping: 'tbodyTopping' };
+
+    function loadProductInfo() {
+        if (!productId) {
+            document.getElementById('productInfo').innerHTML = '未指定商品ID';
+            return;
+        }
+        fetch('/product/' + productId, { headers: { 'Authorization': 'Bearer ' + token } })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+            if (d.code === 200) {
+                var p = d.data;
+                document.getElementById('productInfo').innerHTML = '商品：<b>' + p.name + '</b> | 价格：¥' + p.price + ' | ID：' + p.id;
+                loadSpecs();
+            } else {
+                document.getElementById('productInfo').innerHTML = '商品信息加载失败';
+            }
+        });
+    }
+
+    function loadSpecs() {
+        if (!productId) return;
+        fetch('/specification/list?productId=' + productId + '&pageSize=200', { headers: { 'Authorization': 'Bearer ' + token } })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+            if (d.code === 200) {
+                allSpecs = d.data.records || d.data || [];
+                renderAll();
+            }
+        });
+    }
+
+    function renderAll() {
+        var types = ['cup', 'temp', 'sugar', 'topping'];
+        for (var t = 0; t < types.length; t++) {
+            renderTable(types[t]);
+        }
+    }
+
+    function renderTable(type) {
+        var tbodyId = tableIds[type];
+        var tbody = document.getElementById(tbodyId);
+        var records = allSpecs.filter(function(s) { return s.type === type; });
+        if (!records.length) {
+            tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:20px;color:#999;">暂无</td></tr>';
+            return;
+        }
+        var html = '';
+        for (var i = 0; i < records.length; i++) {
+            var s = records[i];
+            html += '<tr>' +
+                '<td>' + s.id + '</td>' +
+                '<td>' + s.name + '</td>' +
+                '<td>' + (s.price !== null && s.price !== 0 ? '¥' + s.price : '-') + '</td>' +
+                '<td>' +
+                '<button class="btn-sm edit" onclick="editSpec(' + s.id + ')">编辑</button>' +
+                '<button class="btn-sm delete" onclick="deleteSpec(' + s.id + ')">删除</button>' +
+                '</td></tr>';
+        }
+        tbody.innerHTML = html;
+    }
+
+    function showAddModal(preType) {
+        editingId = null;
+        document.getElementById('modalTitle').textContent = '新增规格';
+        document.getElementById('editType').value = preType || 'cup';
+        document.getElementById('editName').value = '';
+        document.getElementById('editPrice').value = '0.00';
+        document.getElementById('specModal').classList.add('show');
+    }
+
+    function editSpec(id) {
+        editingId = id;
+        document.getElementById('modalTitle').textContent = '编辑规格';
+        fetch('/specification/' + id, { headers: { 'Authorization': 'Bearer ' + token } })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+            if (d.code === 200) {
+                var s = d.data;
+                document.getElementById('editType').value = s.type || 'cup';
+                document.getElementById('editName').value = s.name || '';
+                document.getElementById('editPrice').value = s.price || '0.00';
+                document.getElementById('specModal').classList.add('show');
+            }
+        });
+    }
+
+    function closeModal() {
+        document.getElementById('specModal').classList.remove('show');
+    }
+
+    function saveSpec() {
+        var data = {
+            productId: parseInt(productId),
+            type: document.getElementById('editType').value,
+            name: document.getElementById('editName').value,
+            price: parseFloat(document.getElementById('editPrice').value) || 0
+        };
+        var url = editingId ? '/specification/update/' + editingId : '/specification/add';
+        var method = editingId ? 'PUT' : 'POST';
+
+        fetch(url, {
+            method: method,
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+            body: JSON.stringify(data)
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+            if (d.code === 200) {
+                closeModal();
+                loadSpecs();
+            } else {
+                alert(d.message || '操作失败');
+            }
+        });
+    }
+
+    function deleteSpec(id) {
+        if (!confirm('确认删除该规格？')) return;
+        fetch('/specification/' + id, {
+            method: 'DELETE',
+            headers: { 'Authorization': 'Bearer ' + token }
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+            if (d.code === 200) loadSpecs();
+            else alert(d.message || '删除失败');
+        });
+    }
+
+    if (productId) {
+        loadProductInfo();
+    } else {
+        document.getElementById('productInfo').innerHTML = '未指定商品ID，请从商品管理页面进入';
+    }
+</script>
+</body>
+</html>
